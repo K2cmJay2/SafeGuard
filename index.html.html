@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NetGuard - ระบบรักษาความปลอดภัยเครือข่าย</title>
+<style>
+  :root{--bg:#0b1220;--panel:#121a2b;--panel2:#18223a;--txt:#e2e8f0;--mut:#8b9ab5;
+        --pri:#22d3ee;--ok:#22c55e;--warn:#f59e0b;--bad:#ef4444;--bd:#24304a}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:'Segoe UI',Tahoma,sans-serif;background:var(--bg);color:var(--txt);display:flex;min-height:100vh}
+  aside{width:240px;background:var(--panel);border-right:1px solid var(--bd);padding:20px 12px;flex-shrink:0}
+  .logo{font-size:22px;font-weight:700;color:var(--pri);padding:0 10px 20px}
+  .logo small{display:block;font-size:12px;color:var(--mut);font-weight:400}
+  .nav button{display:block;width:100%;text-align:left;background:none;border:0;color:var(--mut);
+        padding:11px 14px;border-radius:8px;cursor:pointer;font-size:15px;margin-bottom:4px}
+  .nav button:hover{background:var(--panel2);color:var(--txt)}
+  .nav button.active{background:var(--pri);color:#04202a;font-weight:600}
+  main{flex:1;padding:28px;overflow:auto}
+  h2{margin-bottom:6px}.sub{color:var(--mut);margin-bottom:20px;font-size:14px}
+  .card{background:var(--panel);border:1px solid var(--bd);border-radius:12px;padding:20px;margin-bottom:18px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px}
+  .stat{background:var(--panel2);border-radius:10px;padding:16px}
+  .stat b{display:block;font-size:28px;color:var(--pri)}.stat span{color:var(--mut);font-size:13px}
+  input,select,textarea{background:var(--bg);border:1px solid var(--bd);color:var(--txt);padding:10px 12px;
+        border-radius:8px;font-size:14px;width:100%;font-family:inherit}
+  textarea{min-height:160px;font-family:Consolas,monospace;font-size:13px}
+  button.btn{background:var(--pri);color:#04202a;border:0;padding:10px 18px;border-radius:8px;
+        font-weight:600;cursor:pointer;font-size:14px}
+  button.btn:hover{filter:brightness(1.1)}button.ghost{background:var(--panel2);color:var(--txt)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .row>*{flex:1;min-width:120px}.row>button{flex:0 0 auto}
+  label{font-size:13px;color:var(--mut);display:block;margin-bottom:4px}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{padding:9px 10px;border-bottom:1px solid var(--bd);text-align:left}
+  th{color:var(--mut);font-weight:600;font-size:13px}
+  .bar{height:10px;background:var(--bg);border-radius:6px;overflow:hidden;margin:10px 0}
+  .bar div{height:100%;transition:.3s}
+  .tag{padding:3px 9px;border-radius:20px;font-size:12px;font-weight:600}
+  .t-ok{background:#14532d;color:#86efac}.t-warn{background:#713f12;color:#fde68a}.t-bad{background:#7f1d1d;color:#fca5a5}
+  .mono{font-family:Consolas,monospace;word-break:break-all}
+  .check{display:flex;gap:10px;padding:10px;border-radius:8px;cursor:pointer;align-items:flex-start}
+  .check:hover{background:var(--panel2)}.check input{width:auto;margin-top:3px}
+  .result{background:var(--panel2);padding:14px;border-radius:8px;margin-top:12px}
+  ul.tips{padding-left:20px;color:var(--mut);font-size:14px;line-height:1.8}
+  @media(max-width:760px){body{flex-direction:column}aside{width:100%}.nav{display:flex;overflow-x:auto}
+        .nav button{white-space:nowrap;width:auto}}
+</style>
+</head>
+<body>
+<aside>
+  <div class="logo">🛡️ NetGuard<small>Network Security Toolkit</small></div>
+  <nav class="nav">
+    <button data-tab="dash" class="active">📊 แดชบอร์ด</button>
+    <button data-tab="pw">🔑 ตรวจรหัสผ่าน</button>
+    <button data-tab="subnet">🌐 คำนวณ Subnet</button>
+    <button data-tab="hash">#️⃣ สร้าง Hash</button>
+    <button data-tab="fw">🧱 จำลอง Firewall</button>
+    <button data-tab="log">📜 วิเคราะห์ Log</button>
+    <button data-tab="ports">🚪 ตาราง Port</button>
+  </nav>
+</aside>
+
+<main>
+<!-- ===== DASHBOARD ===== -->
+<section id="dash">
+  <h2>แดชบอร์ดความปลอดภัย</h2><p class="sub">ทำเครื่องหมายมาตรการที่องค์กรของคุณมีแล้ว ระบบจะคำนวณคะแนนให้</p>
+  <div class="grid" style="margin-bottom:18px">
+    <div class="stat"><b id="score">0%</b><span>คะแนนความปลอดภัย</span></div>
+    <div class="stat"><b id="done">0</b><span>มาตรการที่ทำแล้ว</span></div>
+    <div class="stat"><b id="level" style="font-size:22px">-</b><span>ระดับความเสี่ยง</span></div>
+  </div>
+  <div class="card"><div class="bar"><div id="scoreBar"></div></div><div id="checklist"></div></div>
+</section>
+
+<!-- ===== PASSWORD ===== -->
+<section id="pw" hidden>
+  <h2>ตรวจสอบความแข็งแรงรหัสผ่าน</h2><p class="sub">ประมวลผลในเครื่องของคุณเท่านั้น ไม่มีการส่งข้อมูลออกไป</p>
+  <div class="card">
+    <label>รหัสผ่าน</label>
+    <div class="row"><input id="pwIn" type="password" placeholder="พิมพ์รหัสผ่าน...">
+      <button class="btn ghost" onclick="pwIn.type=pwIn.type==='password'?'text':'password'">👁️</button></div>
+    <div class="bar"><div id="pwBar"></div></div>
+    <div id="pwRes" class="result">กรุณาพิมพ์รหัสผ่าน</div>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:12px">สร้างรหัสผ่านปลอดภัย</h3>
+    <div class="row">
+      <div><label>ความยาว</label><input id="genLen" type="number" value="16" min="8" max="128"></div>
+      <label class="check"><input type="checkbox" id="gU" checked>A-Z</label>
+      <label class="check"><input type="checkbox" id="gL" checked>a-z</label>
+      <label class="check"><input type="checkbox" id="gN" checked>0-9</label>
+      <label class="check"><input type="checkbox" id="gS" checked>!@#$</label>
+      <button class="btn" onclick="genPw()">สร้าง</button>
+    </div>
+    <div class="result mono" id="genOut" style="font-size:18px;cursor:pointer" title="คลิกเพื่อคัดลอก">-</div>
+  </div>
+</section>
+
+<!-- ===== SUBNET ===== -->
+<section id="subnet" hidden>
+  <h2>เครื่องคำนวณ Subnet (IPv4)</h2><p class="sub">ใช้วางแผนแบ่งเครือข่าย (Network Segmentation)</p>
+  <div class="card">
+    <div class="row"><div><label>IP / CIDR</label><input id="snIn" value="192.168.1.10/24"></div>
+      <button class="btn" onclick="calcSubnet()" style="align-self:flex-end">คำนวณ</button></div>
+    <div id="snOut"></div>
+  </div>
+</section>
+
+<!-- ===== HASH ===== -->
+<section id="hash" hidden>
+  <h2>สร้าง Hash ตรวจความถูกต้องของข้อมูล</h2><p class="sub">ใช้ตรวจว่าไฟล์หรือข้อความถูกแก้ไขระหว่างทางหรือไม่</p>
+  <div class="card">
+    <label>ข้อความ</label><textarea id="hashIn" placeholder="พิมพ์ข้อความ..."></textarea>
+    <div class="row" style="margin-top:10px"><div><label>หรือเลือกไฟล์</label><input type="file" id="hashFile"></div></div>
+    <div id="hashOut"></div>
+    <div class="row" style="margin-top:12px"><div><label>เปรียบเทียบกับ Hash ที่คาดหวัง</label>
+      <input id="hashCmp" placeholder="วาง Hash ที่นี่..."></div></div>
+    <div id="cmpRes"></div>
+  </div>
+</section>
+
+<!-- ===== FIREWALL ===== -->
+<section id="fw" hidden>
+  <h2>จำลองกฎ Firewall</h2><p class="sub">ระบบตรวจกฎจากบนลงล่าง ถ้าแพ็กเก็ตตรงกับกฎข้อแรกข้อใด จะใช้กฎนั้นทันที (first-match)</p>
+  <div class="card">
+    <div class="row">
+      <div><label>Action</label><select id="fA"><option>ALLOW</option><option>DENY</option></select></div>
+      <div><label>Protocol</label><select id="fP"><option>any</option><option>TCP</option><option>UDP</option><option>ICMP</option></select></div>
+      <div><label>Source (IP/CIDR/any)</label><input id="fS" value="any"></div>
+      <div><label>Port (เช่น 22, 1000-2000, any)</label><input id="fPt" value="22"></div>
+      <button class="btn" onclick="addRule()" style="align-self:flex-end">+ เพิ่มกฎ</button>
+    </div>
+    <div class="row"><div><label>Default Policy</label><select id="fDef" onchange="saveFw()">
+      <option>DENY</option><option>ALLOW</option></select></div></div>
+    <table><thead><tr><th>#</th><th>Action</th><th>Protocol</th><th>Source</th><th>Port</th><th></th></tr></thead>
+      <tbody id="fwBody"></tbody></table>
+  </div>
+  <div class="card">
+    <h3 style="margin-bottom:12px">ทดสอบแพ็กเก็ต</h3>
+    <div class="row">
+      <div><label>Protocol</label><select id="tP"><option>TCP</option><option>UDP</option><option>ICMP</option></select></div>
+      <div><label>Source IP</label><input id="tS" value="203.0.113.50"></div>
+      <div><label>Dest Port</label><input id="tPt" value="22"></div>
+      <button class="btn" onclick="testPkt()" style="align-self:flex-end">ทดสอบ</button>
+    </div>
+    <div id="fwRes"></div>
+  </div>
+</section>
+
+<!-- ===== LOG ===== -->
+<section id="log" hidden>
+  <h2>วิเคราะห์ Log ตรวจจับ Brute-force</h2><p class="sub">วาง log จาก /var/log/auth.log หรือ log ที่มีรูปแบบคล้ายกัน</p>
+  <div class="card">
+    <textarea id="logIn">Jan 10 10:01:01 srv sshd[101]: Failed password for root from 45.12.3.4 port 5521 ssh2
+Jan 10 10:01:03 srv sshd[101]: Failed password for root from 45.12.3.4 port 5522 ssh2
+Jan 10 10:01:05 srv sshd[101]: Failed password for admin from 45.12.3.4 port 5523 ssh2
+Jan 10 10:01:07 srv sshd[101]: Failed password for invalid user test from 45.12.3.4 port 5524 ssh2
+Jan 10 10:01:09 srv sshd[101]: Failed password for root from 45.12.3.4 port 5525 ssh2
+Jan 10 10:02:00 srv sshd[102]: Accepted password for somchai from 192.168.1.20 port 6000 ssh2
+Jan 10 10:03:00 srv sshd[103]: Failed password for somchai from 192.168.1.21 port 6001 ssh2
+Jan 10 10:04:00 srv sshd[104]: Invalid user oracle from 91.200.1.7 port 4410
+Jan 10 10:04:02 srv sshd[104]: Invalid user oracle from 91.200.1.7 port 4411
+Jan 10 10:04:04 srv sshd[104]: Invalid user postgres from 91.200.1.7 port 4412</textarea>
+    <div class="row" style="margin-top:10px">
+      <div><label>เกณฑ์แจ้งเตือน (จำนวนครั้งที่ล้มเหลว)</label><input id="logTh" type="number" value="3"></div>
+      <button class="btn" onclick="analyzeLog()" style="align-self:flex-end">วิเคราะห์</button>
+    </div>
+    <div id="logOut"></div>
+  </div>
+</section>
+
+<!-- ===== PORTS ===== -->
+<section id="ports" hidden>
+  <h2>ตารางความเสี่ยงของ Port</h2><p class="sub">พอร์ตที่พบบ่อย และคำแนะนำในการตั้งค่า</p>
+  <div class="card"><input id="portQ" placeholder="ค้นหา port หรือชื่อบริการ..." style="margin-bottom:12px">
+    <table><thead><tr><th>Port</th><th>Proto</th><th>บริการ</th><th>ความเสี่ยง</th><th>คำแนะนำ</th></tr></thead>
+    <tbody id="portBody"></tbody></table></div>
+</section>
+</main>
+
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll('.nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.nav button').forEach(x => x.classList.remove('active'));
+  b.classList.add('active');
+  document.querySelectorAll('main section').forEach(s => s.hidden = s.id !== b.dataset.tab);
+});
+
+/* ---------- Dashboard / Checklist ---------- */
+const CHECKS = [
+  'ติดตั้ง Firewall และตั้ง Default Policy เป็น DENY',
+  'ใช้ MFA (ยืนยันตัวตนหลายปัจจัย) กับบัญชีสำคัญ',
+  'อัปเดตแพตช์ OS / Firmware ของอุปกรณ์เครือข่ายสม่ำเสมอ',
+  'ปิด Port และบริการที่ไม่ได้ใช้งาน',
+  'แบ่ง Network Segment (VLAN) แยก Guest / Server / User',
+  'ใช้ WPA3 หรือ WPA2-AES กับ Wi-Fi และเปลี่ยนรหัสเริ่มต้นของ Router',
+  'ปิดการ Login SSH ด้วย root และใช้ Key-based authentication',
+  'ติดตั้ง IDS/IPS หรือระบบเฝ้าระวัง (เช่น Suricata, Snort)',
+  'รวบรวมและตรวจสอบ Log จากศูนย์กลาง (SIEM / Syslog)',
+  'สำรองข้อมูลตามหลัก 3-2-1 และทดสอบการกู้คืน',
+  'เข้ารหัสการสื่อสารด้วย TLS/HTTPS/VPN',
+  'อบรมพนักงานเรื่อง Phishing และ Social Engineering',
+];
+let checked = JSON.parse(localStorage.getItem('ng_checks') || '[]');
+function renderChecks() {
+  $('#checklist').innerHTML = CHECKS.map((c, i) =>
+    `<label class="check"><input type="checkbox" data-i="${i}" ${checked.includes(i) ? 'checked' : ''}>${c}</label>`).join('');
+  $('#checklist').querySelectorAll('input').forEach(cb => cb.onchange = () => {
+    const i = +cb.dataset.i;
+    checked = cb.checked ? [...checked, i] : checked.filter(x => x !== i);
+    localStorage.setItem('ng_checks', JSON.stringify(checked));
+    updateScore();
+  });
+  updateScore();
+}
+function updateScore() {
+  const pct = Math.round(checked.length / CHECKS.length * 100);
+  const [lv, col] = pct >= 80 ? ['ต่ำ', 'var(--ok)'] : pct >= 50 ? ['ปานกลาง', 'var(--warn)'] : ['สูง', 'var(--bad)'];
+  $('#score').textContent = pct + '%'; $('#done').textContent = `${checked.length}/${CHECKS.length}`;
+  $('#level').textContent = lv; $('#level').style.color = col;
+  $('#scoreBar').style.cssText = `width:${pct}%;background:${col}`;
+}
+renderChecks();
+
+/* ---------- Password ---------- */
+const COMMON = ['123456','password','12345678','qwerty','123456789','12345','111111','1234567','admin',
+  'password1','abc123','iloveyou','1234','000000','qwerty123','admin123','welcome','letmein','p@ssw0rd'];
+$('#pwIn').oninput = () => {
+  const p = $('#pwIn').value;
+  if (!p) { $('#pwRes').textContent = 'กรุณาพิมพ์รหัสผ่าน'; $('#pwBar').style.width = '0'; return; }
+  let pool = 0;
+  if (/[a-z]/.test(p)) pool += 26; if (/[A-Z]/.test(p)) pool += 26;
+  if (/\d/.test(p)) pool += 10;    if (/[^A-Za-z0-9]/.test(p)) pool += 33;
+  let ent = p.length * Math.log2(pool || 1);
+  const issues = [];
+  if (COMMON.includes(p.toLowerCase())) { ent = 1; issues.push('อยู่ในรายการรหัสผ่านยอดนิยมที่ถูกเจาะบ่อย'); }
+  if (/(.)\1{2,}/.test(p)) { ent *= .8; issues.push('มีตัวอักษรซ้ำติดกัน'); }
+  if (/(0123|1234|2345|3456|4567|5678|6789|abcd|qwer|asdf)/i.test(p)) { ent *= .8; issues.push('มีลำดับที่คาดเดาง่าย'); }
+  if (p.length < 12) issues.push('ควรยาวอย่างน้อย 12 ตัวอักษร');
+  if (!/[A-Z]/.test(p)) issues.push('ไม่มีตัวพิมพ์ใหญ่');
+  if (!/\d/.test(p)) issues.push('ไม่มีตัวเลข');
+  if (!/[^A-Za-z0-9]/.test(p)) issues.push('ไม่มีอักขระพิเศษ');
+  const secs = Math.pow(2, ent) / 1e10;   // สมมติผู้โจมตีเดาได้ 10,000 ล้านครั้ง/วินาที
+  const [lv, col, w] = ent < 40 ? ['อ่อนมาก', 'var(--bad)', 20] : ent < 60 ? ['อ่อน', 'var(--warn)', 45]
+                     : ent < 80 ? ['ดี', '#84cc16', 70] : ['แข็งแรงมาก', 'var(--ok)', 100];
+  $('#pwBar').style.cssText = `width:${w}%;background:${col}`;
+  $('#pwRes').innerHTML = `<b style="color:${col}">${lv}</b> · Entropy ≈ ${ent.toFixed(1)} bits
+    · เวลาเจาะโดยประมาณ: <b>${fmtTime(secs)}</b>
+    ${issues.length ? '<ul class="tips">' + issues.map(i => `<li>${i}</li>`).join('') + '</ul>' : ''}`;
+};
+function fmtTime(s) {
+  if (s < 1) return 'ทันที';
+  const u = [['ปี', 31536000], ['วัน', 86400], ['ชั่วโมง', 3600], ['นาที', 60], ['วินาที', 1]];
+  for (const [n, v] of u) if (s >= v) { const x = s / v; return (x > 1e9 ? x.toExponential(1) : Math.round(x).toLocaleString()) + ' ' + n; }
+}
+function genPw() {
+  let cs = '';
+  if ($('#gU').checked) cs += 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+  if ($('#gL').checked) cs += 'abcdefghijkmnopqrstuvwxyz';
+  if ($('#gN').checked) cs += '23456789';
+  if ($('#gS').checked) cs += '!@#$%^&*()-_=+[]{}?';
+  if (!cs) return alert('เลือกชนิดตัวอักษรอย่างน้อย 1 ชนิด');
+  const len = Math.min(128, Math.max(8, +$('#genLen').value || 16));
+  const out = []; const max = 256 - (256 % cs.length);
+  while (out.length < len) {                     // rejection sampling เพื่อไม่ให้การสุ่มเอนเอียง
+    for (const b of crypto.getRandomValues(new Uint8Array(len * 2)))
+      if (b < max && out.length < len) out.push(cs[b % cs.length]);
+  }
+  $('#genOut').textContent = out.join('');
+}
+$('#genOut').onclick = () => { navigator.clipboard?.writeText($('#genOut').textContent); $('#genOut').style.color = 'var(--ok)';
+  setTimeout(() => $('#genOut').style.color = '', 600); };
+
+/* ---------- Subnet ---------- */
+const ip2n = ip => { const p = ip.split('.').map(Number);
+  if (p.length !== 4 || p.some(x => isNaN(x) || x < 0 || x > 255 || !Number.isInteger(x))) return null;
+  return ((p[0] << 24) | (p[1] << 16) | (p[2] << 8) | p[3]) >>> 0; };
+const n2ip = n => [n >>> 24, (n >>> 16) & 255, (n >>> 8) & 255, n & 255].join('.');
+const maskOf = c => c === 0 ? 0 : (0xFFFFFFFF << (32 - c)) >>> 0;
+function inCidr(ip, cidr) {
+  if (cidr === 'any') return true;
+  const [base, bits = '32'] = cidr.split('/'); const b = ip2n(base), i = ip2n(ip), m = maskOf(+bits);
+  return b !== null && i !== null && ((b & m) >>> 0) === ((i & m) >>> 0);
+}
+function calcSubnet() {
+  const [ipS, cS = '24'] = $('#snIn').value.trim().split('/'); const ip = ip2n(ipS), c = +cS;
+  if (ip === null || isNaN(c) || c < 0 || c > 32) return $('#snOut').innerHTML = '<p class="result" style="color:var(--bad)">รูปแบบไม่ถูกต้อง</p>';
+  const m = maskOf(c), net = (ip & m) >>> 0, bc = (net | ~m) >>> 0;
+  const hosts = c >= 31 ? (c === 32 ? 1 : 2) : 2 ** (32 - c) - 2;
+  const priv = inCidr(ipS, '10.0.0.0/8') || inCidr(ipS, '172.16.0.0/12') || inCidr(ipS, '192.168.0.0/16');
+  const rows = [['Network Address', n2ip(net)], ['Broadcast', n2ip(bc)], ['Subnet Mask', n2ip(m)],
+    ['Wildcard Mask', n2ip(~m >>> 0)],
+    ['ช่วง IP ที่ใช้ได้', c >= 31 ? `${n2ip(net)} - ${n2ip(bc)}` : `${n2ip(net + 1)} - ${n2ip(bc - 1)}`],
+    ['จำนวน Host', hosts.toLocaleString()],
+    ['ประเภท', priv ? '<span class="tag t-ok">Private (RFC 1918)</span>' : '<span class="tag t-warn">Public</span>']];
+  $('#snOut').innerHTML = `<table>${rows.map(r => `<tr><th>${r[0]}</th><td class="mono">${r[1]}</td></tr>`).join('')}</table>`;
+}
+calcSubnet();
+
+/* ---------- Hash ---------- */
+let lastHashes = {};
+async function doHash(buf) {
+  if (!crypto.subtle) return $('#hashOut').innerHTML = '<p class="result">ต้องเปิดผ่าน HTTPS หรือ localhost</p>';
+  lastHashes = {};
+  for (const a of ['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512']) {
+    const h = await crypto.subtle.digest(a, buf);
+    lastHashes[a] = [...new Uint8Array(h)].map(b => b.toString(16).padStart(2, '0')).join('');
+  }
+  $('#hashOut').innerHTML = '<table style="margin-top:12px">' + Object.entries(lastHashes).map(([a, h]) =>
+    `<tr><th>${a}${a === 'SHA-1' ? ' <span class="tag t-warn">ล้าสมัย</span>' : ''}</th><td class="mono">${h}</td></tr>`).join('') + '</table>';
+  compareHash();
+}
+$('#hashIn').oninput = () => doHash(new TextEncoder().encode($('#hashIn').value));
+$('#hashFile').onchange = async e => { const f = e.target.files[0]; if (f) doHash(await f.arrayBuffer()); };
+function compareHash() {
+  const v = $('#hashCmp').value.trim().toLowerCase();
+  if (!v) return $('#cmpRes').innerHTML = '';
+  const m = Object.entries(lastHashes).find(([, h]) => h === v);
+  $('#cmpRes').innerHTML = m ? `<p class="result" style="color:var(--ok)">✅ ตรงกับ ${m[0]} ข้อมูลไม่ถูกแก้ไข</p>`
+                             : `<p class="result" style="color:var(--bad)">❌ ไม่ตรงกัน ข้อมูลอาจถูกแก้ไข</p>`;
+}
+$('#hashCmp').oninput = compareHash;
+doHash(new TextEncoder().encode(''));
+
+/* ---------- Firewall ---------- */
+let rules = JSON.parse(localStorage.getItem('ng_fw') || 'null') || [
+  { a: 'ALLOW', p: 'TCP', s: '192.168.1.0/24', pt: '22' },
+  { a: 'DENY', p: 'TCP', s: 'any', pt: '22' },
+  { a: 'ALLOW', p: 'TCP', s: 'any', pt: '443' },
+];
+$('#fDef').value = localStorage.getItem('ng_fwdef') || 'DENY';
+function saveFw() { localStorage.setItem('ng_fw', JSON.stringify(rules)); localStorage.setItem('ng_fwdef', $('#fDef').value); }
+function renderFw() {
+  $('#fwBody').innerHTML = rules.map((r, i) => `<tr><td>${i + 1}</td>
+    <td><span class="tag ${r.a === 'ALLOW' ? 't-ok' : 't-bad'}">${r.a}</span></td>
+    <td>${esc(r.p)}</td><td class="mono">${esc(r.s)}</td><td class="mono">${esc(r.pt)}</td>
+    <td style="white-space:nowrap">
+      <button class="btn ghost" onclick="moveRule(${i},-1)">▲</button>
+      <button class="btn ghost" onclick="moveRule(${i},1)">▼</button>
+      <button class="btn ghost" onclick="rules.splice(${i},1);saveFw();renderFw()">🗑️</button></td></tr>`).join('')
+    || '<tr><td colspan="6" style="color:var(--mut)">ยังไม่มีกฎ</td></tr>';
+}
+function moveRule(i, d) { const j = i + d; if (j < 0 || j >= rules.length) return;
+  [rules[i], rules[j]] = [rules[j], rules[i]]; saveFw(); renderFw(); }
+function addRule() {
+  const s = $('#fS').value.trim() || 'any', pt = $('#fPt').value.trim() || 'any';
+  if (s !== 'any' && ip2n(s.split('/')[0]) === null) return alert('Source IP ไม่ถูกต้อง');
+  if (pt !== 'any' && !/^\d+(-\d+)?$/.test(pt)) return alert('Port ไม่ถูกต้อง');
+  rules.push({ a: $('#fA').value, p: $('#fP').value, s, pt }); saveFw(); renderFw();
+}
+const portMatch = (rule, port) => { if (rule === 'any') return true;
+  const [a, b = a] = rule.split('-').map(Number); return port >= a && port <= b; };
+function testPkt() {
+  const p = $('#tP').value, s = $('#tS').value.trim(), pt = +$('#tPt').value;
+  if (ip2n(s) === null) return alert('Source IP ไม่ถูกต้อง');
+  const idx = rules.findIndex(r => (r.p === 'any' || r.p === p) && inCidr(s, r.s) && (p === 'ICMP' || portMatch(r.pt, pt)));
+  const act = idx >= 0 ? rules[idx].a : $('#fDef').value;
+  $('#fwRes').innerHTML = `<div class="result"><span class="tag ${act === 'ALLOW' ? 't-ok' : 't-bad'}" style="font-size:16px">${act}</span>
+    &nbsp; ${idx >= 0 ? `ตรงกับกฎข้อที่ ${idx + 1}` : 'ไม่ตรงกับกฎใด จึงใช้ Default Policy'}</div>`;
+}
+renderFw();
+
+/* ---------- Log Analyzer ---------- */
+function analyzeLog() {
+  const th = +$('#logTh').value || 3, fail = {}, ok = {}, users = {};
+  const lines = $('#logIn').value.split('\n');
+  for (const l of lines) {
+    const ip = (l.match(/\b(\d{1,3}(?:\.\d{1,3}){3})\b/) || [])[1]; if (!ip) continue;
+    if (/failed|invalid user|authentication failure/i.test(l)) {
+      fail[ip] = (fail[ip] || 0) + 1;
+      const u = (l.match(/(?:for (?:invalid user )?|user )(\S+) from/i) || [])[1];
+      if (u) (users[ip] ??= new Set()).add(u);
+    } else if (/accepted/i.test(l)) ok[ip] = (ok[ip] || 0) + 1;
+  }
+  const list = Object.entries(fail).sort((a, b) => b[1] - a[1]);
+  const bad = list.filter(([, n]) => n >= th);
+  $('#logOut').innerHTML = `
+    <div class="grid" style="margin:14px 0">
+      <div class="stat"><b>${lines.length}</b><span>บรรทัดทั้งหมด</span></div>
+      <div class="stat"><b style="color:var(--warn)">${list.reduce((s, x) => s + x[1], 0)}</b><span>ครั้งที่ล็อกอินล้มเหลว</span></div>
+      <div class="stat"><b style="color:var(--bad)">${bad.length}</b><span>IP น่าสงสัย</span></div></div>
+    <table><thead><tr><th>IP</th><th>ล้มเหลว</th><th>สำเร็จ</th><th>Username ที่ลอง</th><th>สถานะ</th></tr></thead><tbody>
+    ${list.map(([ip, n]) => `<tr><td class="mono">${ip}</td><td>${n}</td><td>${ok[ip] || 0}</td>
+      <td>${esc([...(users[ip] || [])].join(', '))}</td>
+      <td>${n >= th ? `<span class="tag t-bad">Brute-force${ok[ip] ? ' + เข้าระบบได้!' : ''}</span>` : '<span class="tag t-ok">ปกติ</span>'}</td></tr>`).join('')}
+    </tbody></table>
+    ${bad.length ? `<h4 style="margin:16px 0 8px">คำสั่งแนะนำสำหรับบล็อก IP (iptables)</h4>
+      <pre class="result mono">${bad.map(([ip]) => `iptables -A INPUT -s ${ip} -j DROP`).join('\n')}</pre>
+      <ul class="tips"><li>แนะนำให้ติดตั้ง <b>fail2ban</b> เพื่อบล็อก IP อัตโนมัติ</li>
+      <li>ปิด PasswordAuthentication และใช้ SSH Key แทน</li></ul>` : ''}`;
+}
+
+/* ---------- Ports ---------- */
+const PORTS = [
+  [21,'TCP','FTP','high','ส่งรหัสผ่านแบบไม่เข้ารหัส ควรใช้ SFTP/FTPS แทน'],
+  [22,'TCP','SSH','med','จำกัด IP ที่เข้าได้, ใช้ Key, ปิด root login, ใช้ fail2ban'],
+  [23,'TCP','Telnet','high','ไม่เข้ารหัส ควรปิดและใช้ SSH แทน'],
+  [25,'TCP','SMTP','med','ป้องกัน Open Relay, ใช้ SPF/DKIM/DMARC'],
+  [53,'TCP/UDP','DNS','med','ปิด Open Resolver เพื่อป้องกัน DNS Amplification'],
+  [80,'TCP','HTTP','med','Redirect ไป HTTPS และเปิดใช้ HSTS'],
+  [110,'TCP','POP3','high','ไม่เข้ารหัส ใช้ POP3S (995) แทน'],
+  [135,'TCP','MS-RPC','high','ไม่ควรเปิดสู่อินเทอร์เน็ต'],
+  [139,'TCP','NetBIOS','high','บล็อกจากภายนอก'],
+  [143,'TCP','IMAP','med','ใช้ IMAPS (993) แทน'],
+  [161,'UDP','SNMP','high','เปลี่ยน community string, ใช้ SNMPv3'],
+  [443,'TCP','HTTPS','low','ใช้ TLS 1.2+ และปิด cipher ที่อ่อน'],
+  [445,'TCP','SMB','high','เคยถูกใช้โดย WannaCry ห้ามเปิดสู่อินเทอร์เน็ต ปิด SMBv1'],
+  [1433,'TCP','MS SQL','high','ไม่ควรเปิดสู่สาธารณะ ใช้ VPN'],
+  [3306,'TCP','MySQL','high','Bind เฉพาะ localhost หรือ IP ภายใน'],
+  [3389,'TCP','RDP','high','เป้าหมาย Brute-force/Ransomware ยอดนิยม ใช้ VPN + NLA + MFA'],
+  [5432,'TCP','PostgreSQL','high','จำกัดด้วย pg_hba.conf และ Firewall'],
+  [5900,'TCP','VNC','high','ใช้ผ่าน SSH Tunnel หรือ VPN เท่านั้น'],
+  [6379,'TCP','Redis','high','เปิด requirepass / ACL และ bind localhost'],
+  [8080,'TCP','HTTP-Alt','med','มักเป็นหน้า admin/dev ตรวจว่าไม่เปิดโดยไม่ตั้งใจ'],
+  [27017,'TCP','MongoDB','high','เปิด Authentication และอย่าเปิดสู่สาธารณะ'],
+];
+const RISK = { high: ['สูง', 't-bad'], med: ['ปานกลาง', 't-warn'], low: ['ต่ำ', 't-ok'] };
+function renderPorts() {
+  const q = $('#portQ').value.toLowerCase();
+  $('#portBody').innerHTML = PORTS.filter(p => (p[0] + p[2]).toLowerCase().includes(q)).map(p =>
+    `<tr><td class="mono">${p[0]}</td><td>${p[1]}</td><td>${p[2]}</td>
+     <td><span class="tag ${RISK[p[3]][1]}">${RISK[p[3]][0]}</span></td><td style="color:var(--mut)">${p[4]}</td></tr>`).join('');
+}
+$('#portQ').oninput = renderPorts; renderPorts();
+</script>
+</body>
+</html>
